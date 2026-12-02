@@ -1,0 +1,347 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CoinHive — 3D Coin Wall & Marketplace</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <style>
+    body { background-color: #0b0f19; color: #f1f5f9; font-family: system-ui, -apple-system, sans-serif; }
+    .gold-gradient { background: linear-gradient(135deg, #f59e0b, #d97706); }
+    .enhanced-coin { filter: contrast(1.22) saturate(1.18) brightness(1.06) drop-shadow(0 0 12px rgba(245, 158, 11, 0.45)); }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- AUTH SCREEN -->
+  <div id="auth-screen" class="flex-1 flex items-center justify-center p-4">
+    <div class="max-w-md w-full bg-slate-900 border border-slate-800 rounded-2xl p-8 shadow-2xl">
+      <div class="text-center mb-6">
+        <div class="w-14 h-14 rounded-full gold-gradient mx-auto flex items-center justify-center text-slate-950 font-black text-2xl mb-3 shadow-lg">CH</div>
+        <h1 class="text-3xl font-bold text-amber-400">CoinHive</h1>
+        <p class="text-slate-400 text-sm mt-1">Sign in to access your 3D Coin Wall & Marketplace</p>
+      </div>
+      <form id="auth-form" class="space-y-4">
+        <div>
+          <label class="block text-xs uppercase tracking-wider text-slate-400 mb-1">Email</label>
+          <input id="auth-email" type="email" required placeholder="collector@example.com" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-4 py-2.5 text-white focus:outline-none focus:border-amber-400" />
+        </div>
+        <div>
+          <label class="block text-xs uppercase tracking-wider text-slate-400 mb-1">Password</label>
+          <input id="auth-password" type="password" required placeholder="••••••••" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-4 py-2.5 text-white focus:outline-none focus:border-amber-400" />
+        </div>
+        <button type="submit" class="w-full gold-gradient text-slate-950 font-bold py-2.5 rounded-lg hover:opacity-90 transition cursor-pointer">Enter CoinHive</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- MAIN DASHBOARD -->
+  <div id="app-screen" class="hidden flex-1 flex flex-col">
+    <!-- Top Navbar -->
+    <header class="bg-slate-900 border-b border-slate-800 px-6 py-3 flex flex-wrap items-center justify-between gap-4">
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-full gold-gradient flex items-center justify-center text-slate-950 font-black">CH</div>
+        <span class="text-xl font-bold text-amber-400">CoinHive</span>
+      </div>
+      <nav class="flex flex-wrap gap-2">
+        <button onclick="switchTab('wall')" id="tab-wall" class="tab-btn px-4 py-1.5 rounded-lg text-sm font-semibold bg-amber-500 text-slate-950">Coin Wall</button>
+        <button onclick="switchTab('sell')" id="tab-sell" class="tab-btn px-4 py-1.5 rounded-lg text-sm font-semibold bg-slate-800 text-slate-300 hover:bg-slate-700">Sell</button>
+        <button onclick="switchTab('buy')" id="tab-buy" class="tab-btn px-4 py-1.5 rounded-lg text-sm font-semibold bg-slate-800 text-slate-300 hover:bg-slate-700">Buy</button>
+        <button onclick="switchTab('trade')" id="tab-trade" class="tab-btn px-4 py-1.5 rounded-lg text-sm font-semibold bg-slate-800 text-slate-300 hover:bg-slate-700">Trade</button>
+        <button onclick="switchTab('chat')" id="tab-chat" class="tab-btn px-4 py-1.5 rounded-lg text-sm font-semibold bg-slate-800 text-slate-300 hover:bg-slate-700">General Chat</button>
+      </nav>
+      <button onclick="logout()" class="text-xs text-slate-400 hover:text-white">Sign Out</button>
+    </header>
+
+    <!-- Content Area -->
+    <main class="flex-1 max-w-6xl w-full mx-auto p-6">
+
+      <!-- COIN WALL SECTION -->
+      <section id="view-wall">
+        <div class="flex flex-wrap items-center justify-between gap-4 mb-6">
+          <div>
+            <h2 class="text-2xl font-bold">Your 3D Coin Wall</h2>
+            <p class="text-slate-400 text-sm">Upload front & back photos, enhance with AI, and click any coin to inspect in 3D.</p>
+          </div>
+          <button onclick="toggleUploadModal(true)" class="gold-gradient text-slate-950 font-bold px-4 py-2 rounded-lg text-sm hover:opacity-90">+ Add Coin</button>
+        </div>
+        <div id="coin-grid" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6"></div>
+      </section>
+
+      <!-- MARKETPLACE SECTION (SELL / BUY / TRADE) -->
+      <section id="view-market" class="hidden">
+        <div class="flex flex-wrap items-center justify-between gap-4 mb-6">
+          <div>
+            <h2 id="market-title" class="text-2xl font-bold capitalize">Marketplace</h2>
+            <p id="market-subtitle" class="text-slate-400 text-sm">Browse or post listings with fellow collectors.</p>
+          </div>
+        </div>
+        <!-- Post Listing Form -->
+        <form id="market-form" class="bg-slate-900 border border-slate-800 p-4 rounded-xl mb-6 grid grid-cols-1 md:grid-cols-4 gap-3">
+          <input id="item-name" required placeholder="Coin name (e.g. 1921 Morgan Dollar)" class="bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm" />
+          <input id="item-price" required placeholder="Price or Trade Offer (e.g. $45)" class="bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm" />
+          <input id="item-notes" placeholder="Condition / Notes" class="bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm" />
+          <button type="submit" class="gold-gradient text-slate-950 font-bold rounded-lg px-4 py-2 text-sm">Post Listing</button>
+        </form>
+        <div id="market-list" class="grid grid-cols-1 md:grid-cols-3 gap-4"></div>
+      </section>
+
+      <!-- GENERAL CHAT SECTION -->
+      <section id="view-chat" class="hidden max-w-3xl mx-auto">
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden flex flex-col h-[520px]">
+          <div class="p-4 border-b border-slate-800 flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 class="font-bold text-lg">General Collector Chat</h2>
+              <p class="text-xs text-slate-400">Discuss coins, arrange trades, and negotiate deals</p>
+            </div>
+            <div class="flex items-center gap-2">
+              <span class="text-xs text-slate-400">Chat Name:</span>
+              <input id="chat-nickname" value="CoinHunter" class="bg-slate-950 border border-slate-700 rounded px-2.5 py-1 text-xs text-amber-400 font-semibold w-32" />
+            </div>
+          </div>
+          <div id="chat-messages" class="flex-1 p-4 overflow-y-auto space-y-3"></div>
+          <form id="chat-form" class="p-3 border-t border-slate-800 flex gap-2">
+            <input id="chat-input" required placeholder="Type a message to trade, buy, or sell..." class="flex-1 bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-amber-400" />
+            <button type="submit" class="gold-gradient text-slate-950 font-bold px-5 py-2 rounded-lg text-sm">Send</button>
+          </form>
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+  <!-- UPLOAD COIN MODAL -->
+  <div id="upload-modal" class="hidden fixed inset-0 bg-black/80 flex items-center justify-center p-4 z-50">
+    <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-md w-full p-6">
+      <h3 class="text-xl font-bold mb-4 text-amber-400">Add Coin to Wall</h3>
+      <form id="upload-form" class="space-y-4">
+        <div>
+          <label class="block text-xs text-slate-400 mb-1">Coin Title</label>
+          <input id="coin-title" required placeholder="e.g. 1964 Kennedy Half Dollar" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm" />
+        </div>
+        <div>
+          <label class="block text-xs text-slate-400 mb-1">Front Photo (Obverse)</label>
+          <input id="coin-front" type="file" accept="image/*" required class="w-full text-xs text-slate-400" />
+        </div>
+        <div>
+          <label class="block text-xs text-slate-400 mb-1">Back Photo (Reverse)</label>
+          <input id="coin-back" type="file" accept="image/*" required class="w-full text-xs text-slate-400" />
+        </div>
+        <label class="flex items-center gap-2 text-sm text-amber-300 cursor-pointer">
+          <input id="coin-ai" type="checkbox" checked class="accent-amber-500" />
+          Apply AI Studio Lighting & Sharpness Enhance
+        </label>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" onclick="toggleUploadModal(false)" class="px-4 py-2 text-sm text-slate-400 hover:text-white">Cancel</button>
+          <button type="submit" class="gold-gradient text-slate-950 font-bold px-4 py-2 rounded-lg text-sm">Save to Wall</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 3D VIEWER MODAL -->
+  <div id="viewer-modal" class="hidden fixed inset-0 bg-black/90 flex flex-col items-center justify-center p-4 z-50">
+    <div class="max-w-lg w-full bg-slate-900 border border-slate-700 rounded-2xl p-5 text-center">
+      <div class="flex justify-between items-center mb-2">
+        <h3 id="viewer-title" class="text-lg font-bold text-amber-400">3D Coin Inspector</h3>
+        <button onclick="close3DViewer()" class="text-slate-400 hover:text-white text-sm">✕ Close</button>
+      </div>
+      <p class="text-xs text-slate-400 mb-3">Click and drag the coin to rotate 360° in 3D</p>
+      <div id="three-container" class="w-full h-80 bg-slate-950 rounded-xl overflow-hidden cursor-grab active:cursor-grabbing"></div>
+    </div>
+  </div>
+
+  <script>
+    let currentMarketTab = 'sell';
+    let coins = JSON.parse(localStorage.getItem('ch_coins') || '[]');
+    let listings = JSON.parse(localStorage.getItem('ch_listings') || '[{"type":"sell","name":"1921 Morgan Silver Dollar","price":"$42","notes":"AU condition, nice luster"},{"type":"buy","name":"Looking for Mercury Dimes","price":"$3-$15 each","notes":"Any pre-1945 dates"},{"type":"trade","name":"1909 VDB Lincoln Cent","price":"Trade for Silver Quarter","notes":"Fine condition"}]');
+    let messages = JSON.parse(localStorage.getItem('ch_chat') || '[{"user":"MintMaster","text":"Welcome to CoinHive! Anyone trading silver eagles today?"}]');
+
+    if (coins.length === 0) {
+      const makeSample = (text, color) => {
+        const c = document.createElement('canvas'); c.width = 256; c.height = 256;
+        const ctx = c.getContext('2d');
+        ctx.fillStyle = color; ctx.beginPath(); ctx.arc(128,128,120,0,Math.PI*2); ctx.fill();
+        ctx.strokeStyle = '#fef3c7'; ctx.lineWidth = 8; ctx.stroke();
+        ctx.fillStyle = '#fef3c7'; ctx.font = 'bold 28px sans-serif'; ctx.textAlign = 'center';
+        ctx.fillText(text, 128, 138);
+        return c.toDataURL();
+      };
+      coins = [{ id: 1, title: 'Sample Gold Sovereign', front: makeSample('FRONT 2026', '#b45309'), back: makeSample('BACK 2026', '#92400e'), ai: true }];
+    }
+
+    document.getElementById('auth-form').onsubmit = (e) => {
+      e.preventDefault();
+      document.getElementById('auth-screen').classList.add('hidden');
+      document.getElementById('app-screen').classList.remove('hidden');
+      renderAll();
+    };
+    function logout() {
+      document.getElementById('app-screen').classList.add('hidden');
+      document.getElementById('auth-screen').classList.remove('hidden');
+    }
+
+    function switchTab(tab) {
+      document.querySelectorAll('.tab-btn').forEach(b => {
+        b.classList.remove('bg-amber-500', 'text-slate-950');
+        b.classList.add('bg-slate-800', 'text-slate-300');
+      });
+      document.getElementById('tab-' + tab).classList.remove('bg-slate-800', 'text-slate-300');
+      document.getElementById('tab-' + tab).classList.add('bg-amber-500', 'text-slate-950');
+
+      document.getElementById('view-wall').classList.add('hidden');
+      document.getElementById('view-market').classList.add('hidden');
+      document.getElementById('view-chat').classList.add('hidden');
+
+      if (tab === 'wall') {
+        document.getElementById('view-wall').classList.remove('hidden');
+      } else if (tab === 'chat') {
+        document.getElementById('view-chat').classList.remove('hidden');
+        renderChat();
+      } else {
+        currentMarketTab = tab;
+        document.getElementById('view-market').classList.remove('hidden');
+        document.getElementById('market-title').textContent = tab + ' Coins';
+        renderMarket();
+      }
+    }
+
+    function toggleUploadModal(show) {
+      document.getElementById('upload-modal').classList.toggle('hidden', !show);
+    }
+    const toBase64 = file => new Promise((res, rej) => {
+      const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r.readAsDataURL(file);
+    });
+
+    document.getElementById('upload-form').onsubmit = async (e) => {
+      e.preventDefault();
+      const title = document.getElementById('coin-title').value;
+      const front = await toBase64(document.getElementById('coin-front').files[0]);
+      const back = await toBase64(document.getElementById('coin-back').files[0]);
+      const ai = document.getElementById('coin-ai').checked;
+      coins.unshift({ id: Date.now(), title, front, back, ai });
+      localStorage.setItem('ch_coins', JSON.stringify(coins));
+      toggleUploadModal(false);
+      e.target.reset();
+      renderCoins();
+    };
+
+    function renderCoins() {
+      const grid = document.getElementById('coin-grid');
+      grid.innerHTML = coins.map(c => `
+        <div onclick="open3DViewer(${c.id})" class="bg-slate-900 border border-slate-800 hover:border-amber-400 rounded-2xl p-4 cursor-pointer transition group text-center">
+          <div class="relative w-36 h-36 mx-auto mb-3 rounded-full overflow-hidden border-2 border-amber-500/40 ${c.ai ? 'enhanced-coin' : ''}">
+            <img src="${c.front}" class="w-full h-full object-cover group-hover:scale-105 transition" />
+          </div>
+          <h3 class="font-bold text-sm truncate">${c.title}</h3>
+          <span class="inline-block mt-1 text-[11px] px-2 py-0.5 rounded bg-slate-800 text-amber-400">${c.ai ? '✨ AI Enhanced • ' : ''}Click for 3D</span>
+        </div>
+      `).join('');
+    }
+
+    let animId;
+    function open3DViewer(id) {
+      const coin = coins.find(c => c.id === id);
+      if (!coin) return;
+      document.getElementById('viewer-title').textContent = coin.title;
+      document.getElementById('viewer-modal').classList.remove('hidden');
+
+      const container = document.getElementById('three-container');
+      container.innerHTML = '';
+      const scene = new THREE.Scene();
+      const camera = new THREE.PerspectiveCamera(45, container.clientWidth / container.clientHeight, 0.1, 100);
+      camera.position.z = 4.2;
+
+      const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+      renderer.setSize(container.clientWidth, container.clientHeight);
+      container.appendChild(renderer.domElement);
+
+      const light1 = new THREE.DirectionalLight(0xffffff, 1.3); light1.position.set(3, 3, 5); scene.add(light1);
+      const light2 = new THREE.AmbientLight(0xffeedd, 0.7); scene.add(light2);
+
+      const loader = new THREE.TextureLoader();
+      const frontTex = loader.load(coin.front);
+      const backTex = loader.load(coin.back);
+
+      const edgeMat = new THREE.MeshStandardMaterial({ color: 0xd97706, metalness: 0.8, roughness: 0.25 });
+      const frontMat = new THREE.MeshStandardMaterial({ map: frontTex, metalness: 0.3, roughness: 0.4 });
+      const backMat = new THREE.MeshStandardMaterial({ map: backTex, metalness: 0.3, roughness: 0.4 });
+
+      const geo = new THREE.CylinderGeometry(1.4, 1.4, 0.16, 64);
+      const mesh = new THREE.Mesh(geo, [edgeMat, frontMat, backMat]);
+      mesh.rotation.x = Math.PI / 2;
+      scene.add(mesh);
+
+      let isDragging = false, prevX = 0, prevY = 0;
+      container.onpointerdown = (e) => { isDragging = true; prevX = e.clientX; prevY = e.clientY; };
+      window.onpointerup = () => { isDragging = false; };
+      window.onpointermove = (e) => {
+        if (!isDragging) return;
+        mesh.rotation.z -= (e.clientX - prevX) * 0.012;
+        mesh.rotation.x += (e.clientY - prevY) * 0.012;
+        prevX = e.clientX; prevY = e.clientY;
+      };
+
+      function animate() {
+        animId = requestAnimationFrame(animate);
+        if (!isDragging) mesh.rotation.z += 0.008;
+        renderer.render(scene, camera);
+      }
+      animate();
+    }
+    function close3DViewer() {
+      cancelAnimationFrame(animId);
+      document.getElementById('viewer-modal').classList.add('hidden');
+    }
+
+    document.getElementById('market-form').onsubmit = (e) => {
+      e.preventDefault();
+      listings.unshift({
+        type: currentMarketTab,
+        name: document.getElementById('item-name').value,
+        price: document.getElementById('item-price').value,
+        notes: document.getElementById('item-notes').value || 'No extra notes'
+      });
+      localStorage.setItem('ch_listings', JSON.stringify(listings));
+      e.target.reset();
+      renderMarket();
+    };
+    function renderMarket() {
+      const filtered = listings.filter(l => l.type === currentMarketTab);
+      document.getElementById('market-list').innerHTML = filtered.map(l => `
+        <div class="bg-slate-900 border border-slate-800 rounded-xl p-4">
+          <div class="flex justify-between items-start mb-2">
+            <h3 class="font-bold text-amber-400">${l.name}</h3>
+            <span class="text-xs font-bold bg-slate-800 px-2.5 py-1 rounded text-emerald-400">${l.price}</span>
+          </div>
+          <p class="text-xs text-slate-400">${l.notes}</p>
+        </div>
+      `).join('');
+    }
+
+    document.getElementById('chat-form').onsubmit = (e) => {
+      e.preventDefault();
+      const user = document.getElementById('chat-nickname').value.trim() || 'Collector';
+      const text = document.getElementById('chat-input').value.trim();
+      if (!text) return;
+      messages.push({ user, text });
+      localStorage.setItem('ch_chat', JSON.stringify(messages));
+      document.getElementById('chat-input').value = '';
+      renderChat();
+    };
+    function renderChat() {
+      const box = document.getElementById('chat-messages');
+      box.innerHTML = messages.map(m => `
+        <div class="bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-sm">
+          <span class="font-bold text-amber-400 mr-2">${m.user}:</span>
+          <span class="text-slate-200">${m.text}</span>
+        </div>
+      `).join('');
+      box.scrollTop = box.scrollHeight;
+    }
+
+    function renderAll() { renderCoins(); renderMarket(); renderChat(); }
+  </script>
+</body>
+</html>
