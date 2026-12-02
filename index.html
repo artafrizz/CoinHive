@@ -62,7 +62,7 @@
         <div class="flex flex-wrap items-center justify-between gap-4 mb-6">
           <div>
             <h2 class="text-2xl font-bold">Your 3D Coin Wall</h2>
-            <p class="text-slate-400 text-sm">Upload front & back photos, enhance with AI, and click any coin to inspect in 3D.</p>
+            <p class="text-slate-400 text-sm">Snap or upload front & back photos, enhance with AI, and click any coin to inspect in 3D.</p>
           </div>
           <button onclick="toggleUploadModal(true)" class="gold-gradient text-slate-950 font-bold px-4 py-2 rounded-lg text-sm hover:opacity-90">+ Add Coin</button>
         </div>
@@ -111,7 +111,7 @@
     </main>
   </div>
 
-  <!-- UPLOAD COIN MODAL -->
+  <!-- UPLOAD / CAMERA COIN MODAL -->
   <div id="upload-modal" class="hidden fixed inset-0 bg-black/80 flex items-center justify-center p-4 z-50">
     <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-md w-full p-6">
       <h3 class="text-xl font-bold mb-4 text-amber-400">Add Coin to Wall</h3>
@@ -120,14 +120,39 @@
           <label class="block text-xs text-slate-400 mb-1">Coin Title</label>
           <input id="coin-title" required placeholder="e.g. 1964 Kennedy Half Dollar" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm" />
         </div>
+
+        <!-- Front Photo (Camera or File) -->
         <div>
-          <label class="block text-xs text-slate-400 mb-1">Front Photo (Obverse)</label>
-          <input id="coin-front" type="file" accept="image/*" required class="w-full text-xs text-slate-400" />
+          <label class="block text-xs text-slate-400 mb-1.5">Front Photo (Obverse)</label>
+          <div class="grid grid-cols-2 gap-2">
+            <label class="flex items-center justify-center gap-1.5 bg-slate-800 hover:bg-slate-700 border border-slate-600 rounded-lg py-2 px-3 text-xs font-semibold text-amber-300 cursor-pointer transition">
+              <span>📷 Take Photo</span>
+              <input id="coin-front-cam" type="file" accept="image/*" capture="environment" class="hidden" onchange="handlePhotoPick('front', this)" />
+            </label>
+            <label class="flex items-center justify-center gap-1.5 bg-slate-950 hover:bg-slate-800 border border-slate-700 rounded-lg py-2 px-3 text-xs font-semibold text-slate-300 cursor-pointer transition">
+              <span>📁 Choose File</span>
+              <input id="coin-front-file" type="file" accept="image/*" class="hidden" onchange="handlePhotoPick('front', this)" />
+            </label>
+          </div>
+          <p id="front-status" class="text-[11px] text-slate-500 mt-1">No front photo selected yet</p>
         </div>
+
+        <!-- Back Photo (Camera or File) -->
         <div>
-          <label class="block text-xs text-slate-400 mb-1">Back Photo (Reverse)</label>
-          <input id="coin-back" type="file" accept="image/*" required class="w-full text-xs text-slate-400" />
+          <label class="block text-xs text-slate-400 mb-1.5">Back Photo (Reverse)</label>
+          <div class="grid grid-cols-2 gap-2">
+            <label class="flex items-center justify-center gap-1.5 bg-slate-800 hover:bg-slate-700 border border-slate-600 rounded-lg py-2 px-3 text-xs font-semibold text-amber-300 cursor-pointer transition">
+              <span>📷 Take Photo</span>
+              <input id="coin-back-cam" type="file" accept="image/*" capture="environment" class="hidden" onchange="handlePhotoPick('back', this)" />
+            </label>
+            <label class="flex items-center justify-center gap-1.5 bg-slate-950 hover:bg-slate-800 border border-slate-700 rounded-lg py-2 px-3 text-xs font-semibold text-slate-300 cursor-pointer transition">
+              <span>📁 Choose File</span>
+              <input id="coin-back-file" type="file" accept="image/*" class="hidden" onchange="handlePhotoPick('back', this)" />
+            </label>
+          </div>
+          <p id="back-status" class="text-[11px] text-slate-500 mt-1">No back photo selected yet</p>
         </div>
+
         <label class="flex items-center gap-2 text-sm text-amber-300 cursor-pointer">
           <input id="coin-ai" type="checkbox" checked class="accent-amber-500" />
           Apply AI Studio Lighting & Sharpness Enhance
@@ -154,6 +179,9 @@
 
   <script>
     let currentMarketTab = 'sell';
+    let selectedFrontFile = null;
+    let selectedBackFile = null;
+
     let coins = JSON.parse(localStorage.getItem('ch_coins') || '[]');
     let listings = JSON.parse(localStorage.getItem('ch_listings') || '[{"type":"sell","name":"1921 Morgan Silver Dollar","price":"$42","notes":"AU condition, nice luster"},{"type":"buy","name":"Looking for Mercury Dimes","price":"$3-$15 each","notes":"Any pre-1945 dates"},{"type":"trade","name":"1909 VDB Lincoln Cent","price":"Trade for Silver Quarter","notes":"Fine condition"}]');
     let messages = JSON.parse(localStorage.getItem('ch_chat') || '[{"user":"MintMaster","text":"Welcome to CoinHive! Anyone trading silver eagles today?"}]');
@@ -209,16 +237,45 @@
 
     function toggleUploadModal(show) {
       document.getElementById('upload-modal').classList.toggle('hidden', !show);
+      if (!show) {
+        selectedFrontFile = null;
+        selectedBackFile = null;
+        document.getElementById('front-status').textContent = 'No front photo selected yet';
+        document.getElementById('front-status').className = 'text-[11px] text-slate-500 mt-1';
+        document.getElementById('back-status').textContent = 'No back photo selected yet';
+        document.getElementById('back-status').className = 'text-[11px] text-slate-500 mt-1';
+      }
     }
+
+    function handlePhotoPick(side, input) {
+      if (!input.files || !input.files[0]) return;
+      const file = input.files[0];
+      if (side === 'front') {
+        selectedFrontFile = file;
+        const status = document.getElementById('front-status');
+        status.textContent = '✓ Front ready: ' + file.name;
+        status.className = 'text-[11px] text-emerald-400 mt-1';
+      } else {
+        selectedBackFile = file;
+        const status = document.getElementById('back-status');
+        status.textContent = '✓ Back ready: ' + file.name;
+        status.className = 'text-[11px] text-emerald-400 mt-1';
+      }
+    }
+
     const toBase64 = file => new Promise((res, rej) => {
       const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r.readAsDataURL(file);
     });
 
     document.getElementById('upload-form').onsubmit = async (e) => {
       e.preventDefault();
+      if (!selectedFrontFile || !selectedBackFile) {
+        alert('Please take or select both a front and back photo first!');
+        return;
+      }
       const title = document.getElementById('coin-title').value;
-      const front = await toBase64(document.getElementById('coin-front').files[0]);
-      const back = await toBase64(document.getElementById('coin-back').files[0]);
+      const front = await toBase64(selectedFrontFile);
+      const back = await toBase64(selectedBackFile);
       const ai = document.getElementById('coin-ai').checked;
       coins.unshift({ id: Date.now(), title, front, back, ai });
       localStorage.setItem('ch_coins', JSON.stringify(coins));
